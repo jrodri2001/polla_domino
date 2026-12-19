@@ -131,7 +131,12 @@ const insertHand = db.prepare(`
   VALUES (?, ?, ?, ?, ?, ?)
 `);
 
-const defaultHash = bcrypt.hashSync("Domino2026!", 10);
+const defaultPassword = process.env.DEFAULT_PLAYER_PASSWORD;
+if (!defaultPassword) {
+  console.error("Missing DEFAULT_PLAYER_PASSWORD. Set it in the environment before migrating.");
+  process.exit(1);
+}
+const defaultHash = bcrypt.hashSync(defaultPassword, 10);
 
 const migrate = db.transaction(() => {
   // Clear any existing tables
@@ -160,7 +165,7 @@ const migrate = db.transaction(() => {
     );
     playerCount++;
   }
-  console.log(`Migrated ${playerCount} players (default password: Domino2026!)`);
+  console.log(`Migrated ${playerCount} players (default password: DEFAULT_PLAYER_PASSWORD)`);
 
   let tCount = 0;
   for (const t of dump.tournaments || []) {

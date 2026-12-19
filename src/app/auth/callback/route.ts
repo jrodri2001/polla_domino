@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     request.headers.get("x-forwarded-host") ||
     request.headers.get("host") ||
     request.nextUrl.host ||
-    "polla.juliorodriguez.ca";
+    "localhost:3000";
   const proto =
     request.headers.get("x-forwarded-proto") ||
     (host.includes("localhost") ? "http" : "https");

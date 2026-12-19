@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { signSession, SESSION_COOKIE_NAME } from "@/lib/jwt";
+import { requireEnv } from "@/lib/env";
 
 export type AuthActionState = {
   error?: string;
@@ -123,10 +124,13 @@ export async function signIn(
   if (player.password_hash) {
     valid = bcrypt.compareSync(password, player.password_hash);
   } else {
-    // If no password was set yet, accept default or allow setting it now
-    if (password === "Domino2026!") {
-      valid = true;
-    }
+    // Players pre-registered by an admin have no password yet: accept the
+    // shared default password from the environment so they can sign in once.
+    const defaultPassword = Buffer.from(requireEnv("DEFAULT_PLAYER_PASSWORD"));
+    const given = Buffer.from(password);
+    valid =
+      given.length === defaultPassword.length &&
+      crypto.timingSafeEqual(given, defaultPassword);
   }
 
   if (!valid) {
@@ -159,7 +163,7 @@ export async function signInWithGoogle() {
   }
 
   const h = await headers();
-  const host = h.get("x-forwarded-host") || h.get("host") || "polla.juliorodriguez.ca";
+  const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
   const proto = h.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
   const origin = `${proto}://${host}`;
   const redirectUri = `${origin}/auth/callback`;

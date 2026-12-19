@@ -4,7 +4,7 @@ module.exports = {
       name: "polla-domino",
       script: "node_modules/.bin/next",
       args: "start -p 3005",
-      cwd: "/Users/jrodri/Projects/polla",
+      cwd: __dirname,
       env: {
         NODE_ENV: "production",
         PORT: 3005,

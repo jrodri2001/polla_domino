@@ -30,9 +30,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files: secrets stay local; only the placeholder template is committed
+.env
 .env*
-!.env.local.example
+!.env.example
 
 # vercel
 .vercel
@@ -41,10 +42,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local sqlite database & data
+# local sqlite database & data (real player data never goes in the repo;
+# use `npm run seed` for demo data)
 /data/
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
 
+
+# upload bundles
+*.zip
