@@ -137,7 +137,7 @@ export async function generateTournamentSchedule(tournamentId: string) {
 
   try {
     executeSchedule();
-    revalidatePath(`/admin/tournament/${tournamentId}`);
+    revalidatePath(`/leaderboard/${tournamentId}`);
     notifyTournamentChange(tournamentId);
     return { success: true };
   } catch (err: unknown) {
@@ -160,6 +160,7 @@ export async function updateGameScore(
   if (access.error !== undefined) return { error: access.error };
   if (access.game.status === "completed") return { error: "Este juego ya está completado" };
   if (!validPoints(team1Score) || !validPoints(team2Score)) return { error: "Marcador inválido" };
+  if (team1Score === team2Score) return { error: "El juego no puede quedar empatado" };
 
   const runUpdate = db.transaction(() => {
     db.prepare("DELETE FROM hands WHERE game_id = ?").run(gameId);
@@ -210,7 +211,7 @@ export async function renameTournament(tournamentId: string, name: string) {
 
   try {
     db.prepare("UPDATE tournaments SET name = ? WHERE id = ?").run(trimmed, tournamentId);
-    revalidatePath(`/admin/tournament/${tournamentId}`);
+    revalidatePath(`/leaderboard/${tournamentId}`);
     notifyTournamentChange(tournamentId);
     return { success: true };
   } catch (err: unknown) {
@@ -319,7 +320,7 @@ export async function updateTournament(
 
   try {
     runUpdate();
-    revalidatePath(`/admin/tournament/${tournamentId}`);
+    revalidatePath(`/leaderboard/${tournamentId}`);
     notifyTournamentChange(tournamentId);
     return { success: true };
   } catch (err: unknown) {
@@ -630,7 +631,7 @@ export async function completeTournament(tournamentId: string) {
 
   try {
     db.prepare("UPDATE tournaments SET status = 'completed' WHERE id = ?").run(tournamentId);
-    revalidatePath(`/admin/tournament/${tournamentId}`);
+    revalidatePath(`/leaderboard/${tournamentId}`);
     notifyTournamentChange(tournamentId);
     return { success: true };
   } catch (err: unknown) {
@@ -699,92 +700,7 @@ export async function getTournamentForEdit(tournamentId: string) {
   };
 }
 
-export interface FullRoundData extends Round {
-  games: Game[];
-  byes: Bye[];
-}
-
-export async function getTournamentAdminData(tournamentId: string) {
-  const tournament = db
-    .prepare("SELECT * FROM tournaments WHERE id = ?")
-    .get(tournamentId) as Tournament | undefined;
-
-  if (!tournament) return null;
-
-  const tpRows = db
-    .prepare("SELECT player_id, sort_order FROM tournament_players WHERE tournament_id = ? ORDER BY sort_order ASC")
-    .all(tournamentId) as { player_id: string; sort_order: number | null }[];
-
-  const playerOrder = tpRows.map((r) => r.player_id);
-  const playersMap: Record<string, Player> = {};
-
-  if (playerOrder.length > 0) {
-    const pRows = db
-      .prepare(`SELECT id, name, email, active, auth_id, role, created_at FROM players WHERE id IN (${playerOrder.map(() => "?").join(",")})`)
-      .all(...playerOrder) as Record<string, unknown>[];
-
-    for (const p of pRows) {
-      playersMap[p.id as string] = {
-        id: p.id as string,
-        name: p.name as string,
-        email: p.email as string,
-        active: Boolean(p.active),
-        auth_id: (p.auth_id as string) ?? null,
-        role: (p.role as "admin" | "player") ?? "player",
-        created_at: p.created_at as string,
-      };
-    }
-  }
-
-  const rounds = db
-    .prepare("SELECT * FROM rounds WHERE tournament_id = ? ORDER BY round_number ASC")
-    .all(tournamentId) as Round[];
-
-  const fullRounds: FullRoundData[] = [];
-  const handsMap: Record<string, Hand[]> = {};
-
-  if (rounds.length > 0) {
-    const roundIds = rounds.map((r) => r.id);
-    const games = db
-      .prepare(`SELECT * FROM games WHERE round_id IN (${roundIds.map(() => "?").join(",")})`)
-      .all(...roundIds) as Game[];
-
-    const byes = db
-      .prepare(`SELECT * FROM byes WHERE round_id IN (${roundIds.map(() => "?").join(",")})`)
-      .all(...roundIds) as Bye[];
-
-    for (const r of rounds) {
-      fullRounds.push({
-        ...r,
-        games: games.filter((g) => g.round_id === r.id),
-        byes: byes.filter((b) => b.round_id === r.id),
-      });
-    }
-
-    if (games.length > 0) {
-      const gameIds = games.map((g) => g.id);
-      const hands = db
-        .prepare(`SELECT * FROM hands WHERE game_id IN (${gameIds.map(() => "?").join(",")}) ORDER BY hand_number ASC`)
-        .all(...gameIds) as Hand[];
-
-      for (const h of hands) {
-        if (!handsMap[h.game_id]) handsMap[h.game_id] = [];
-        handsMap[h.game_id].push(h);
-      }
-    }
-  }
-
-  return {
-    tournament,
-    playerOrder,
-    players: playersMap,
-    rounds: fullRounds,
-    handsMap,
-    scorerIds: listScorers(db, tournamentId),
-  };
-}
-
-export async function getTournamentLeaderboardData(tournamentId: string) {
+export async function getTournamentData(tournamentId: string) {
   const session = await getSession();
 
   const tournament = db
@@ -794,7 +710,7 @@ export async function getTournamentLeaderboardData(tournamentId: string) {
   if (!tournament) return null;
 
   const tpRows = db
-    .prepare("SELECT player_id FROM tournament_players WHERE tournament_id = ?")
+    .prepare("SELECT player_id FROM tournament_players WHERE tournament_id = ? ORDER BY sort_order ASC")
     .all(tournamentId) as { player_id: string }[];
 
   const pIds = tpRows.map((r) => r.player_id);
@@ -829,7 +745,7 @@ export async function getTournamentLeaderboardData(tournamentId: string) {
   if (rounds.length > 0) {
     const roundIds = rounds.map((r) => r.id);
     games = db
-      .prepare(`SELECT * FROM games WHERE round_id IN (${roundIds.map(() => "?").join(",")})`)
+      .prepare(`SELECT * FROM games WHERE round_id IN (${roundIds.map(() => "?").join(",")}) ORDER BY table_number ASC`)
       .all(...roundIds) as Game[];
 
     byes = db
@@ -857,6 +773,8 @@ export async function getTournamentLeaderboardData(tournamentId: string) {
     players: playersMap,
     handsMap,
     userRole: session?.role ?? null,
+    playerOrder: pIds,
+    scorerIds: session?.role === "admin" ? listScorers(db, tournamentId) : [],
     canScore: canScoreTournament(db, session, tournamentId),
     myPlayerId: session?.playerId ?? null,
   };

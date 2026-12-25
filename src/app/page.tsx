@@ -2,7 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import type { Tournament } from "@/lib/types";
+import { getTournamentData } from "@/lib/actions";
 import DeleteTournamentButton from "@/components/DeleteTournamentButton";
+import NextGameCard from "@/components/tournament/NextGameCard";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,17 @@ export default async function Home() {
     console.error("Error loading tournaments:", err);
   }
 
+  // Active tournaments this person plays in; admins may play too.
+  const playerId = session?.playerId;
+  const playing = playerId
+    ? (await Promise.all(tournaments.filter((t) => t.status === "active").map((t) => getTournamentData(t.id)))).filter(
+        (d) => d !== null && d.playerOrder.includes(playerId),
+      )
+    : [];
+  const firstName = playerId ? playing[0]?.players[playerId]?.name.split(" ")[0] : undefined;
+  // Players already see their active tournaments in full above the list.
+  const listed = isAdmin ? tournaments : tournaments.filter((t) => !playing.some((d) => d?.tournament.id === t.id));
+
   const statusLabel: Record<string, string> = {
     setup: "Configurando",
     active: "En Juego",
@@ -54,16 +67,27 @@ export default async function Home() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold">
-          {isAdmin ? "Torneos de Dominó" : "Mis Torneos"}
-        </h1>
-        <p className="text-muted">
-          {isAdmin
-            ? "Genera emparejamientos justos, lleva el marcador en vivo y consulta la tabla de posiciones al instante."
-            : "Consulta tus torneos activos y anteriores."}
-        </p>
-      </div>
+      {playerId && playing.length > 0 && (
+        <div className="space-y-6 md:max-w-xl">
+          <h1 className="text-3xl font-bold">Hola, {firstName}</h1>
+          {playing.map((d) => d && <NextGameCard key={d.tournament.id} data={d} playerId={playerId} />)}
+        </div>
+      )}
+
+      {(isAdmin || playing.length === 0) && (
+        <div className="space-y-2">
+          {playing.length > 0 ? (
+            <h2 className="text-2xl font-bold">Torneos</h2>
+          ) : (
+            <h1 className="text-3xl font-bold">{isAdmin ? "Torneos de Dominó" : "Mis Torneos"}</h1>
+          )}
+          <p className="text-muted">
+            {isAdmin
+              ? "Genera emparejamientos justos, lleva el marcador en vivo y consulta la tabla de posiciones al instante."
+              : "Consulta tus torneos activos y anteriores."}
+          </p>
+        </div>
+      )}
 
       {isAdmin && (
         <div className="flex gap-3">
@@ -82,12 +106,14 @@ export default async function Home() {
         </div>
       )}
 
-      <TournamentSections
-        tournaments={tournaments}
-        statusLabel={statusLabel}
-        statusColor={statusColor}
-        isAdmin={isAdmin}
-      />
+      {(listed.length > 0 || playing.length === 0) && (
+        <TournamentSections
+          tournaments={listed}
+          statusLabel={statusLabel}
+          statusColor={statusColor}
+          isAdmin={isAdmin}
+        />
+      )}
     </div>
   );
 }
@@ -191,11 +217,6 @@ function TournamentCard({
   isAdmin: boolean;
   highlight?: boolean;
 }) {
-  const href =
-    t.status !== "completed" && isAdmin
-      ? `/admin/tournament/${t.id}`
-      : `/leaderboard/${t.id}`;
-
   const canDelete = isAdmin;
 
   return (
@@ -206,7 +227,7 @@ function TournamentCard({
           : "border-border bg-surface"
       }`}
     >
-      <Link href={href} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:opacity-80">
+      <Link href={`/leaderboard/${t.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:opacity-80">
         <div>
           <h3 className="font-semibold">{t.name}</h3>
           <p className="text-sm text-muted">
