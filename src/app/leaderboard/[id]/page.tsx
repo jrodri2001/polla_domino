@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { getTournamentLeaderboardData } from "@/lib/actions";
 import GameRow from "@/components/GameRow";
+import GameHeader from "@/components/GameHeader";
 import type { Tournament, Player, Game, Bye, Round, UserRole, Hand } from "@/lib/types";
 
 interface Standing {
@@ -153,6 +154,28 @@ export default function LeaderboardPage() {
     completed: "Finalizado",
   };
 
+  // Scorers come here to enter points, so they get the games above the table.
+  const pendingGames = pendingRounds.length > 0 && (
+    <div className="space-y-4">
+      <h2 className="text-lg font-bold">Juegos Pendientes</h2>
+      {pendingRounds.map(({ round, games: rGames, byes: rByes }) => (
+        <div key={round.id} className="rounded-lg border border-border bg-surface">
+          <div className="border-b border-border px-4 py-2.5">
+            <h3 className="text-sm font-semibold">Ronda {round.round_number}</h3>
+            {rByes.length > 0 && (
+              <p className="text-xs text-muted">
+                Descansan: {rByes.map((b) => playerName(b.player_id)).join(", ")}
+              </p>
+            )}
+          </div>
+          <div className="divide-y divide-border">
+            {rGames.map(renderGame)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -191,22 +214,24 @@ export default function LeaderboardPage() {
 
       {isScorer && (
         <p className="rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
-          Puedes anotar los resultados de este torneo. Toca un juego más abajo para abrirlo.
+          Puedes anotar los resultados de este torneo. Toca un juego para abrirlo.
         </p>
       )}
 
+      {isScorer && pendingGames}
+
       <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[500px] text-sm">
+        <table className="w-full text-sm">
           <thead className="bg-surface text-left text-muted">
             <tr>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">#</th>
-              <th className="px-3 py-3 font-medium sm:px-4">Jugador</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">PJ</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">G</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">P</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">PF</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">PC</th>
-              <th className="px-3 py-3 text-center font-medium sm:px-4">DIF</th>
+              <th className="px-1.5 py-3 text-center font-medium sm:px-4">#</th>
+              <th className="px-1.5 py-3 font-medium sm:px-4">Jugador</th>
+              <th className="px-1.5 py-3 text-center font-medium sm:px-4">PJ</th>
+              <th className="px-1.5 py-3 text-center font-medium sm:px-4">G</th>
+              <th className="px-1.5 py-3 text-center font-medium sm:px-4">P</th>
+              <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">PF</th>
+              <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">PC</th>
+              <th className="px-1.5 py-3 text-center font-medium sm:px-4">DIF</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -215,10 +240,10 @@ export default function LeaderboardPage() {
                 key={s.player.id}
                 className={`hover:bg-surface-hover ${!s.player.active ? "opacity-50" : ""} ${s.player.id === myPlayerId ? "bg-accent/10 ring-1 ring-inset ring-accent/30" : i < 2 ? "bg-primary/5" : ""}`}
               >
-                <td className="px-3 py-3 text-center font-bold sm:px-4">
+                <td className="px-1.5 py-3 text-center font-bold sm:px-4">
                   {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 font-medium sm:px-4">
+                <td className="break-words px-1.5 py-3 font-medium sm:whitespace-nowrap sm:px-4">
                   {s.player.name}
                   {!s.player.active && (
                     <span className="ml-1.5 text-xs text-danger">(inactivo)</span>
@@ -227,15 +252,15 @@ export default function LeaderboardPage() {
                     <span className="ml-1.5 text-xs text-accent">(tú)</span>
                   )}
                 </td>
-                <td className="px-3 py-3 text-center sm:px-4">{s.played}</td>
-                <td className="px-3 py-3 text-center font-semibold text-primary sm:px-4">
+                <td className="px-1.5 py-3 text-center sm:px-4">{s.played}</td>
+                <td className="px-1.5 py-3 text-center font-semibold text-primary sm:px-4">
                   {s.wins}
                 </td>
-                <td className="px-3 py-3 text-center text-danger sm:px-4">{s.losses}</td>
-                <td className="px-3 py-3 text-center sm:px-4">{s.pf}</td>
-                <td className="px-3 py-3 text-center sm:px-4">{s.pa}</td>
+                <td className="px-1.5 py-3 text-center text-danger sm:px-4">{s.losses}</td>
+                <td className="hidden px-1.5 py-3 text-center sm:px-4 sm:table-cell">{s.pf}</td>
+                <td className="hidden px-1.5 py-3 text-center sm:px-4 sm:table-cell">{s.pa}</td>
                 <td
-                  className={`px-3 py-3 text-center font-mono font-semibold sm:px-4 ${
+                  className={`px-1.5 py-3 text-center font-mono font-semibold sm:px-4 ${
                     s.diff > 0
                       ? "text-primary"
                       : s.diff < 0
@@ -250,6 +275,12 @@ export default function LeaderboardPage() {
           </tbody>
         </table>
       </div>
+
+      <p className="text-xs text-muted">
+        PJ = Jugados &middot; G = Ganados &middot; P = Perdidos &middot; DIF = Diferencia de puntos
+        <span className="sm:hidden"> &middot; Gira el teléfono para ver los puntos a favor y en contra</span>
+        <span className="hidden sm:inline"> &middot; PF = Puntos a favor &middot; PC = Puntos en contra</span>
+      </p>
 
       {/* ── Progress ──────────────────────────────────────────────── */}
       {totalGames > 0 && (
@@ -267,27 +298,7 @@ export default function LeaderboardPage() {
         </div>
       )}
 
-      {/* ── Pending games ─────────────────────────────────────────── */}
-      {pendingRounds.length > 0 && (
-        <div className="space-y-4">
-          <h2 className="text-lg font-bold">Juegos Pendientes</h2>
-          {pendingRounds.map(({ round, games: rGames, byes: rByes }) => (
-            <div key={round.id} className="rounded-lg border border-border bg-surface">
-              <div className="border-b border-border px-4 py-2.5">
-                <h3 className="text-sm font-semibold">Ronda {round.round_number}</h3>
-                {rByes.length > 0 && (
-                  <p className="text-xs text-muted">
-                    Descansan: {rByes.map((b) => playerName(b.player_id)).join(", ")}
-                  </p>
-                )}
-              </div>
-              <div className="divide-y divide-border">
-                {rGames.map(renderGame)}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {!isScorer && pendingGames}
 
       {/* ── Completed results ─────────────────────────────────────── */}
       {completedRounds.length > 0 && (
@@ -326,82 +337,17 @@ function LeaderboardGameRow({
   playerName: (id: string) => string;
 }) {
   const [expanded, setExpanded] = useState(game.status === "in_progress");
-  const done = game.status === "completed";
   const hasHands = hands.length > 0;
-  const total1 = game.team1_score ?? 0;
-  const total2 = game.team2_score ?? 0;
-
-  function renderName(pid: string, winHighlight: boolean) {
-    const isSalidor = game.salidor_player_id === pid;
-    return (
-      <span
-        className={[
-          isSalidor ? "underline decoration-amber-400 decoration-2 underline-offset-4" : "",
-          winHighlight ? "text-primary" : "",
-        ].filter(Boolean).join(" ") || undefined}
-      >
-        {playerName(pid)}
-      </span>
-    );
-  }
 
   return (
     <div>
-      {/* ── Clickable header (matches admin layout) ───────────────── */}
-      <div
-        className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left hover:bg-surface-hover/50"
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted">Mesa {game.table_number}</span>
-            {done && (
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                Completado
-              </span>
-            )}
-            {game.status === "in_progress" && (
-              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
-                En juego · {hands.length} mano{hands.length !== 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-sm sm:gap-3">
-            <span className="min-w-0 flex-1 text-right font-medium">
-              {renderName(game.team1_player1, done && total1 > total2)}{" & "}
-              {renderName(game.team1_player2, done && total1 > total2)}
-            </span>
-            <span
-              className={`shrink-0 rounded px-2.5 py-0.5 font-mono text-sm font-semibold ${
-                done
-                  ? "bg-primary/10 text-primary"
-                  : hasHands
-                    ? "bg-accent/10 text-accent"
-                    : "bg-surface-hover text-muted"
-              }`}
-            >
-              {total1} - {total2}
-            </span>
-            <span className="min-w-0 flex-1 font-medium">
-              {renderName(game.team2_player1, done && total2 > total1)}{" & "}
-              {renderName(game.team2_player2, done && total2 > total1)}
-            </span>
-          </div>
-        </div>
-        {/* Chevron */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className={`mt-1 h-4 w-4 shrink-0 text-muted transition-transform ${expanded ? "rotate-180" : ""}`}
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z"
-            clipRule="evenodd"
-          />
-        </svg>
-      </div>
+      <GameHeader
+        game={game}
+        handCount={hands.length}
+        playerName={playerName}
+        expanded={expanded}
+        onToggle={() => setExpanded((v) => !v)}
+      />
 
       {/* ── Collapsible body (read-only hand history) ─────────────── */}
       {expanded && hasHands && (

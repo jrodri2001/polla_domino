@@ -82,7 +82,7 @@ export default function NewTournamentPage() {
               name="name"
               required
               placeholder="Domino de los panas"
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -95,7 +95,7 @@ export default function NewTournamentPage() {
               min={1}
               defaultValue={1}
               required
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground focus:border-primary focus:outline-none"
             />
           </div>
         </div>
@@ -137,7 +137,7 @@ export default function NewTournamentPage() {
           data-lpignore="true"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
         />
 
         {players.length === 0 ? (

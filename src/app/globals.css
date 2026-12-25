@@ -20,3 +20,6 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
+
+/* iPhones zoom the page in, and leave it zoomed, when you focus a field whose
+   text is under 16px. Give every field text-base or larger, never text-sm. */

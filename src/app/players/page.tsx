@@ -151,13 +151,13 @@ export default function UsersPage() {
         <p className="text-muted">No hay usuarios registrados.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[500px] text-sm">
+          <table className="w-full text-sm">
             <thead className="bg-surface text-left text-muted">
               <tr>
                 <th className="px-3 py-3 font-medium sm:px-4">Nombre</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Email</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Rol</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Registrado</th>
+                <th className="hidden px-3 py-3 font-medium sm:table-cell sm:px-4">Email</th>
+                <th className="hidden px-3 py-3 font-medium sm:table-cell sm:px-4">Rol</th>
+                <th className="hidden px-3 py-3 font-medium sm:table-cell sm:px-4">Registrado</th>
                 {isAdmin && (
                   <th className="px-3 py-3 font-medium sm:px-4">Acciones</th>
                 )}
@@ -166,11 +166,14 @@ export default function UsersPage() {
             <tbody className="divide-y divide-border">
               {activeUsers.map((u) => (
                 <tr key={u.id} className="hover:bg-surface-hover">
-                  <td className="whitespace-nowrap px-3 py-3 font-medium sm:px-4">
+                  <td className="px-3 py-3 font-medium sm:whitespace-nowrap sm:px-4">
                     {u.name}
+                    <span className="block break-all text-xs font-normal text-muted sm:hidden">
+                      {u.email}{u.role === "admin" ? " · Admin" : ""}
+                    </span>
                   </td>
-                  <td className="px-3 py-3 text-muted sm:px-4">{u.email}</td>
-                  <td className="px-3 py-3 sm:px-4">
+                  <td className="hidden px-3 py-3 text-muted sm:table-cell sm:px-4">{u.email}</td>
+                  <td className="hidden sm:table-cell px-3 py-3 sm:px-4">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         roleColor[u.role] ?? "text-muted"
@@ -179,7 +182,7 @@ export default function UsersPage() {
                       {roleLabel[u.role] ?? u.role}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-muted sm:px-4">
+                  <td className="hidden whitespace-nowrap px-3 py-3 text-muted sm:table-cell sm:px-4">
                     {new Date(u.created_at).toLocaleDateString("es-VE")}
                   </td>
                   {isAdmin && (
@@ -218,14 +221,17 @@ export default function UsersPage() {
               ))}
               {inactiveUsers.map((u) => (
                 <tr key={u.id} className="opacity-60 hover:bg-surface-hover">
-                  <td className="whitespace-nowrap px-3 py-3 font-medium sm:px-4">
+                  <td className="px-3 py-3 font-medium sm:whitespace-nowrap sm:px-4">
                     {u.name}
+                    <span className="block break-all text-xs font-normal text-muted sm:hidden">
+                      {u.email}{u.role === "admin" ? " · Admin" : ""}
+                    </span>
                     <span className="ml-2 rounded-full bg-danger/15 px-2 py-0.5 text-xs font-medium text-danger">
                       Inactivo
                     </span>
                   </td>
-                  <td className="px-3 py-3 text-muted sm:px-4">{u.email}</td>
-                  <td className="px-3 py-3 sm:px-4">
+                  <td className="hidden px-3 py-3 text-muted sm:table-cell sm:px-4">{u.email}</td>
+                  <td className="hidden sm:table-cell px-3 py-3 sm:px-4">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         roleColor[u.role] ?? "text-muted"
@@ -234,7 +240,7 @@ export default function UsersPage() {
                       {roleLabel[u.role] ?? u.role}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-muted sm:px-4">
+                  <td className="hidden whitespace-nowrap px-3 py-3 text-muted sm:table-cell sm:px-4">
                     {new Date(u.created_at).toLocaleDateString("es-VE")}
                   </td>
                   {isAdmin && (
@@ -278,7 +284,7 @@ export default function UsersPage() {
               aria-label="Enlace de contraseña"
               value={passwordLink.url}
               onFocus={(e) => e.target.select()}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base text-foreground"
             />
             <div className="flex justify-end gap-3">
               <button
