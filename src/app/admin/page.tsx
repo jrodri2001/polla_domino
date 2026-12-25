@@ -48,7 +48,7 @@ export default function NewTournamentPage() {
     if (result.error) {
       setError(result.error);
     } else if (result.tournamentId) {
-      router.push(`/admin/tournament/${result.tournamentId}`);
+      router.push(`/leaderboard/${result.tournamentId}`);
     }
   }
 

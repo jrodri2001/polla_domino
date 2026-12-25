@@ -10,7 +10,7 @@
     "deploy:dev": "bash scripts/deploy.sh dev",
     "deploy:live": "bash scripts/deploy.sh live",
     "reset-link": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/reset-link.ts",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/passwords.test.ts src/lib/scorers.test.ts src/lib/salidor.test.ts",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/passwords.test.ts src/lib/scorers.test.ts src/lib/salidor.test.ts src/lib/tournament.test.ts",
     "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed.ts"
   },
   "dependencies": {

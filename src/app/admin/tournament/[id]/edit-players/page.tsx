@@ -51,7 +51,7 @@ export default function EditTournamentPage() {
     if (res.error) {
       setError(res.error);
     } else {
-      router.push(`/admin/tournament/${id}`);
+      router.push(`/leaderboard/${id}`);
     }
   }
 
@@ -75,7 +75,7 @@ export default function EditTournamentPage() {
       <div>
         <button
           type="button"
-          onClick={() => router.push(`/admin/tournament/${id}`)}
+          onClick={() => router.push(`/leaderboard/${id}`)}
           className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
