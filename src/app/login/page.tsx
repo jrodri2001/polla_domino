@@ -32,6 +32,11 @@ function LoginForm() {
           </p>
         </div>
 
+        {searchParams.get("password") === "updated" && (
+          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
+            Contraseña guardada. Ya puedes iniciar sesión.
+          </div>
+        )}
         {oauthError === "google_not_configured" && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-400">
             Google OAuth no está configurado aún. Inicia sesión con tu email y contraseña.

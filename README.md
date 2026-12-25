@@ -25,35 +25,80 @@ matchups, tracks scores, and computes live leaderboards.
 
 ## Local Development
 
-Requirements: Node.js and npm.
+Requirements: Node.js 22.18+ and npm.
 
 ```bash
 npm install
+cp .env.example .env.local   # then set AUTH_SECRET and DEFAULT_PLAYER_PASSWORD
+npm run seed                 # optional: demo players
 npm run dev
 ```
 
 Open http://localhost:3000. The app creates `data/polla.db` and its tables
 automatically on first run; no external database or SQL setup is needed. The
-database is stored relative to the project directory and is excluded from Git.
-Keep this file to preserve your players, tournaments, and results.
+database is excluded from Git (`*.db` and `data/` are in `.gitignore`), so real
+player data never ships with the source.
 
-You can optionally create `.env.local` in the project root:
+### Environment variables
+
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `AUTH_SECRET` | yes | Signs session JWTs. Use a long random value. |
+| `DEFAULT_PLAYER_PASSWORD` | only to seed | Password given to the demo players. The running app does not use it. |
+| `DB_PATH` | no | SQLite file (default `data/polla.db`). Point dev/test environments at their own file. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables Google sign-in. |
+
+There are no fallback values: signing in or verifying a session throws a
+`Missing required environment variable ...` error if a required variable is
+unset. For Google sign-in, configure the OAuth redirect URI as
+`https://your-domain/auth/callback` (or `http://localhost:3000/auth/callback`
+for local development).
+
+### Demo data
+
+`npm run seed` (`scripts/seed.ts`) creates the schema and inserts 12 made-up
+players with `@example.com` emails. `ana.admin@example.com` has the `admin`
+role; all seeded players sign in with `DEFAULT_PLAYER_PASSWORD`. The script refuses to run against a database that already
+has players; set `DB_PATH` to seed a different file.
+
+New accounts created through sign-up have the player role. To enable
+tournament administration on a fresh installation without the seed, assign
+the `admin` role to the desired account's row in the local `players` table.
+
+### Separate dev environment
+
+Keep a second checkout (for example a `git worktree` on a `dev` branch) with
+its own `.env.development.local`, which `next dev` loads automatically:
 
 ```dotenv
-AUTH_SECRET=replace-with-a-private-random-secret
-
-# Optional: enable Google sign-in
-GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
+AUTH_SECRET=<random, different from production>
+DEFAULT_PLAYER_PASSWORD=<dev-only password>
+DB_PATH=data/dev.db
 ```
 
-Set a private `AUTH_SECRET` for deployments. For Google sign-in, configure the
-OAuth redirect URI as `https://your-domain/auth/callback` (or
-`http://localhost:3000/auth/callback` for local development).
+Seed it once with `DB_PATH=data/dev.db npm run seed`. For quick local work, use
+`npm run dev -- -p 3002`.
 
-New accounts have the player role. To enable tournament administration on a
-fresh installation, assign the `admin` role to the desired account's row in
-the local `players` table.
+### From dev to live
+
+1. Make changes in the `dev` checkout and commit them to `dev`.
+2. `npm run deploy:dev` builds that checkout and restarts the dev site
+   (pm2 app `polla-dev`, port 3001). Test there.
+3. Push `dev` and merge it into `main` with a pull request. Use a merge commit,
+   not a squash, so the two branches keep the same history.
+4. `npm run deploy:live` pulls `main`, builds it and restarts the live site
+   (pm2 app `polla-domino`, port 3005). Merging alone does not deploy.
+
+Both commands back up the database to `data/backups/` first, and put the
+previous build back if the new one fails to build or respond. The live site
+needs `AUTH_SECRET` in its `.env.local`.
+
+### Passwords
+
+The app sends no email. An admin opens `/players`, presses "Enlace de
+contraseña" and sends that player the link: it works once and expires in 24
+hours. If no admin can sign in, run `npm run reset-link -- admin@example.com`
+in the checkout. The old shared default password is refused everywhere.
 
 ## Running in Production
 
@@ -70,7 +115,8 @@ Back up the SQLite database before replacing or removing it.
 
 ## Data Model
 
-SQLite tables are initialized by `src/lib/db.ts`:
+SQLite tables are defined in `src/lib/schema.ts` and created by `src/lib/db.ts`
+(and `scripts/seed.ts`):
 
 ```
 players            -- registered players and account roles
