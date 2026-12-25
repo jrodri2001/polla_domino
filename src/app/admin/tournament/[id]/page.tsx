@@ -138,14 +138,50 @@ export default function TournamentDetailPage() {
   const allGames = rounds.flatMap((r) => r.games);
   const completedGames = allGames.filter((g) => g.status === "completed").length;
   const totalGames = allGames.length;
-  const hasResults = completedGames > 0;
+  // Any score counts, so a game being played is never wiped by regenerating.
+  const hasResults = allGames.some((g) => g.team1_score != null);
   // Admins can already enter scores, and inactive players can't sign in.
   const scorerCandidates = playerOrder
     .map((pid) => players.get(pid))
     .filter((p): p is Player => !!p && p.active && p.role !== "admin");
 
+  const isFinished = (r: FullRound) => r.games.length > 0 && r.games.every((g) => g.status === "completed");
+  const pendingRounds = rounds.filter((r) => !isFinished(r));
+  const finishedRounds = rounds.filter(isFinished);
+
+  function renderRound(round: FullRound) {
+    return (
+      <div
+        key={round.id}
+        className="rounded-lg border border-border bg-surface"
+      >
+        <div className="border-b border-border px-4 py-3">
+          <h2 className="font-semibold">Ronda {round.round_number}</h2>
+          {round.byes.length > 0 && (
+            <p className="text-xs text-muted">
+              Descansan:{" "}
+              {round.byes.map((b) => playerName(b.player_id)).join(", ")}
+            </p>
+          )}
+        </div>
+
+        <div className="divide-y divide-border">
+          {round.games.map((game) => (
+            <GameRow
+              key={game.id}
+              game={game}
+              hands={handsMap.get(game.id) ?? []}
+              playerName={playerName}
+              onSave={() => refreshRef.current?.()}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* ── Header ───────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -159,7 +195,7 @@ export default function TournamentDetailPage() {
                   if (e.key === "Enter") handleRename();
                   if (e.key === "Escape") setEditingName(false);
                 }}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-2xl font-bold text-foreground focus:border-primary focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-2xl font-bold text-foreground focus:border-primary focus:outline-none"
               />
               <button
                 onClick={handleRename}
@@ -221,15 +257,49 @@ export default function TournamentDetailPage() {
               Finalizar Torneo
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowCancelConfirm(true)}
-            className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 hover:border-danger transition"
-          >
-            Cancelar Torneo
-          </button>
         </div>
       </div>
+
+      {/* ── Generate Schedule ────────────────────────────────────────── */}
+      {(tournament.status === "setup" || rounds.length === 0) && (
+        <div className="rounded-lg border border-border bg-surface p-6 text-center">
+          <p className="mb-4 text-muted">
+            {playerOrder.length} jugadores seleccionados. Genera los emparejamientos
+            para comenzar.
+          </p>
+          {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+          <button
+            onClick={handleGenerate}
+            disabled={generating}
+            className="rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-background hover:bg-primary-hover disabled:opacity-40"
+          >
+            {generating ? "Generando..." : "Generar Calendario"}
+          </button>
+        </div>
+      )}
+
+      {/* ── Progress bar ─────────────────────────────────────────────── */}
+      {totalGames > 0 && (
+        <div>
+          <div className="mb-1 flex justify-between text-xs text-muted">
+            <span>Progreso</span>
+            <span>{completedGames}/{totalGames} juegos completados</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-surface">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${(completedGames / totalGames) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ── Rounds: what is left to play first, then finished ones ───── */}
+      {pendingRounds.map(renderRound)}
+      {finishedRounds.length > 0 && (
+        <h2 className="text-lg font-bold">Rondas completadas</h2>
+      )}
+      {[...finishedRounds].reverse().map(renderRound)}
 
       {/* ── Player Numbering + Round Pairings ─────────────────────── */}
       {playerOrder.length > 0 && (
@@ -305,13 +375,13 @@ export default function TournamentDetailPage() {
           </div>
           <div className="grid gap-x-6 gap-y-1 px-4 py-3 sm:grid-cols-2 md:grid-cols-3">
             {scorerCandidates.map((p) => (
-              <label key={p.id} className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+              <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-0 sm:py-1">
                 <input
                   type="checkbox"
                   checked={scorerIds.includes(p.id)}
                   disabled={savingScorer}
                   onChange={(e) => handleToggleScorer(p.id, e.target.checked)}
-                  className="accent-primary"
+                  className="h-5 w-5 accent-primary sm:h-4 sm:w-4"
                 />
                 <span className="font-medium">{p.name}</span>
               </label>
@@ -321,69 +391,16 @@ export default function TournamentDetailPage() {
         </div>
       )}
 
-      {/* ── Generate Schedule ────────────────────────────────────────── */}
-      {(tournament.status === "setup" || rounds.length === 0) && (
-        <div className="rounded-lg border border-border bg-surface p-6 text-center">
-          <p className="mb-4 text-muted">
-            {playerOrder.length} jugadores seleccionados. Genera los emparejamientos
-            para comenzar.
-          </p>
-          {error && <p className="mb-3 text-sm text-danger">{error}</p>}
-          <button
-            onClick={handleGenerate}
-            disabled={generating}
-            className="rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-background hover:bg-primary-hover disabled:opacity-40"
-          >
-            {generating ? "Generando..." : "Generar Calendario"}
-          </button>
-        </div>
-      )}
-
-      {/* ── Progress bar ─────────────────────────────────────────────── */}
-      {totalGames > 0 && (
-        <div>
-          <div className="mb-1 flex justify-between text-xs text-muted">
-            <span>Progreso</span>
-            <span>{completedGames}/{totalGames} juegos completados</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-surface">
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${(completedGames / totalGames) * 100}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ── Rounds ───────────────────────────────────────────────────── */}
-      {rounds.map((round) => (
-        <div
-          key={round.id}
-          className="rounded-lg border border-border bg-surface"
+      {/* ── Cancel: at the end, away from the buttons used every game ── */}
+      <div className="border-t border-border pt-6 text-center">
+        <button
+          type="button"
+          onClick={() => setShowCancelConfirm(true)}
+          className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 hover:border-danger transition"
         >
-          <div className="border-b border-border px-4 py-3">
-            <h2 className="font-semibold">Ronda {round.round_number}</h2>
-            {round.byes.length > 0 && (
-              <p className="text-xs text-muted">
-                Descansan:{" "}
-                {round.byes.map((b) => playerName(b.player_id)).join(", ")}
-              </p>
-            )}
-          </div>
-
-          <div className="divide-y divide-border">
-            {round.games.map((game) => (
-              <GameRow
-                key={game.id}
-                game={game}
-                hands={handsMap.get(game.id) ?? []}
-                playerName={playerName}
-                onSave={() => refreshRef.current?.()}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
+          Cancelar Torneo
+        </button>
+      </div>
 
       {/* ── Cancel Tournament Confirmation Modal ────────────────────── */}
       {showCancelConfirm && (

@@ -97,7 +97,7 @@ export default function EditTournamentPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Domino de los panas"
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -110,7 +110,7 @@ export default function EditTournamentPage() {
               required
               value={tableCount}
               onChange={(e) => setTableCount(parseInt(e.target.value, 10) || 1)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground focus:border-primary focus:outline-none"
             />
           </div>
         </div>
@@ -152,7 +152,7 @@ export default function EditTournamentPage() {
           data-lpignore="true"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
         />
 
         {players.length === 0 ? (

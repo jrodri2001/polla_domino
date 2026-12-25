@@ -362,7 +362,7 @@ export default async function StandingsPage() {
     }
   } catch {
     dbError =
-      "No se pudo conectar a Supabase. Verifica tu configuración en .env.local.";
+      "No se pudo cargar la liga. Intenta de nuevo en un momento.";
   }
 
   return (
@@ -389,20 +389,20 @@ export default async function StandingsPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[600px] text-sm">
+          <table className="w-full text-sm">
             <thead className="bg-surface text-left text-muted">
               <tr>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">#</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Jugador</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">T</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">PJ</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">G</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">P</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">DJ</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">%G</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">PF</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">PC</th>
-                <th className="px-3 py-3 text-center font-medium sm:px-4">DIF</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">#</th>
+                <th className="px-1.5 py-3 font-medium sm:px-4">Jugador</th>
+                <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">T</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">PJ</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">G</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">P</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">DJ</th>
+                <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">%G</th>
+                <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">PF</th>
+                <th className="hidden px-1.5 py-3 text-center font-medium sm:px-4 sm:table-cell">PC</th>
+                <th className="px-1.5 py-3 text-center font-medium sm:px-4">DIF</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -411,7 +411,7 @@ export default async function StandingsPage() {
                   key={s.player.id}
                   className={`hover:bg-surface-hover ${s.player.id === myPlayerId ? "bg-accent/10 ring-1 ring-inset ring-accent/30" : i < 3 ? "bg-primary/5" : ""}`}
                 >
-                  <td className="px-3 py-3 text-center font-bold sm:px-4">
+                  <td className="px-1.5 py-3 text-center font-bold sm:px-4">
                     {i === 0
                       ? "🥇"
                       : i === 1
@@ -420,24 +420,24 @@ export default async function StandingsPage() {
                           ? "🥉"
                           : i + 1}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 font-medium sm:px-4">
+                  <td className="break-words px-1.5 py-3 font-medium sm:whitespace-nowrap sm:px-4">
                     {s.player.name}
                     {s.player.id === myPlayerId && (
                       <span className="ml-1.5 text-xs text-accent">(tú)</span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-center text-muted sm:px-4">
+                  <td className="hidden px-1.5 py-3 text-center text-muted sm:px-4 sm:table-cell">
                     {s.tournaments}
                   </td>
-                  <td className="px-3 py-3 text-center sm:px-4">{s.played}</td>
-                  <td className="px-3 py-3 text-center font-semibold text-primary sm:px-4">
+                  <td className="px-1.5 py-3 text-center sm:px-4">{s.played}</td>
+                  <td className="px-1.5 py-3 text-center font-semibold text-primary sm:px-4">
                     {s.wins}
                   </td>
-                  <td className="px-3 py-3 text-center text-danger sm:px-4">
+                  <td className="px-1.5 py-3 text-center text-danger sm:px-4">
                     {s.losses}
                   </td>
                   <td
-                    className={`px-3 py-3 text-center font-mono font-semibold sm:px-4 ${
+                    className={`px-1.5 py-3 text-center font-mono font-semibold sm:px-4 ${
                       s.gameDiff > 0
                         ? "text-primary"
                         : s.gameDiff < 0
@@ -447,13 +447,13 @@ export default async function StandingsPage() {
                   >
                     {s.gameDiff > 0 ? `+${s.gameDiff}` : s.gameDiff}
                   </td>
-                  <td className="px-3 py-3 text-center font-mono sm:px-4">
+                  <td className="hidden px-1.5 py-3 text-center font-mono sm:px-4 sm:table-cell">
                     {(s.winRate * 100).toFixed(0)}%
                   </td>
-                  <td className="px-3 py-3 text-center sm:px-4">{s.pf}</td>
-                  <td className="px-3 py-3 text-center sm:px-4">{s.pa}</td>
+                  <td className="hidden px-1.5 py-3 text-center sm:px-4 sm:table-cell">{s.pf}</td>
+                  <td className="hidden px-1.5 py-3 text-center sm:px-4 sm:table-cell">{s.pa}</td>
                   <td
-                    className={`px-3 py-3 text-center font-mono font-semibold sm:px-4 ${
+                    className={`px-1.5 py-3 text-center font-mono font-semibold sm:px-4 ${
                       s.diff > 0
                         ? "text-primary"
                         : s.diff < 0
@@ -473,6 +473,7 @@ export default async function StandingsPage() {
       {/* Column legend */}
       {standings.length > 0 && (
         <p className="text-xs text-muted">
+          <span className="sm:hidden">Gira el teléfono para ver todas las columnas. </span>
           Ordenado por diferencia de juegos (DJ), luego diferencial de puntos (DIF), porcentaje de victorias (%G) y puntos a favor (PF). <br />
           T = Torneos &middot; PJ = Partidos jugados &middot; G = Ganados &middot; P = Perdidos &middot; DJ = Diferencia de Juegos (G - P) &middot; %G = Porcentaje de victorias &middot; PF = Puntos a favor &middot; PC = Puntos en contra &middot; DIF = Diferencial de puntos
         </p>

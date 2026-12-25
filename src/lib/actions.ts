@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { generateSchedule } from "@/lib/algorithm";
+import { drawSalidor } from "@/lib/salidor";
 import { requireAdmin, getSession, type UserRole } from "@/lib/auth";
 import { notifyTournamentChange } from "@/lib/events";
 import { canScoreTournament, getScorableGame, listScorers, pruneScorers, setScorer } from "@/lib/scorers";
@@ -104,8 +105,8 @@ export async function generateTournamentSchedule(tournamentId: string) {
       VALUES (?, ?, ?)
     `);
     const insertGame = db.prepare(`
-      INSERT INTO games (id, round_id, table_number, team1_player1, team1_player2, team2_player1, team2_player2, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+      INSERT INTO games (id, round_id, table_number, team1_player1, team1_player2, team2_player1, team2_player2, status, salidor_player_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
     `);
     const insertBye = db.prepare(`
       INSERT INTO byes (round_id, player_id)
@@ -117,15 +118,13 @@ export async function generateTournamentSchedule(tournamentId: string) {
       insertRound.run(roundId, tournamentId, round.roundNumber);
 
       for (const g of round.games) {
-        insertGame.run(
-          crypto.randomUUID(),
-          roundId,
-          g.table,
+        const table = [
           playerIds[g.team1[0]],
           playerIds[g.team1[1]],
           playerIds[g.team2[0]],
-          playerIds[g.team2[1]]
-        );
+          playerIds[g.team2[1]],
+        ] as const;
+        insertGame.run(crypto.randomUUID(), roundId, g.table, ...table, drawSalidor(table));
       }
 
       for (const idx of round.byes) {
@@ -598,6 +597,14 @@ export async function removeLastHand(gameId: string) {
     const message = err instanceof Error ? err.message : "Error deshaciendo mano";
     return { error: message };
   }
+}
+
+/** Draws the salidor again, for games made before the draw was automatic. */
+export async function redrawSalidor(gameId: string) {
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
+  const { team1_player1, team1_player2, team2_player1, team2_player2 } = access.game;
+  return setSalidor(gameId, drawSalidor([team1_player1, team1_player2, team2_player1, team2_player2]));
 }
 
 export async function setSalidor(gameId: string, playerId: string | null) {

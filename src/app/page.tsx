@@ -192,7 +192,7 @@ function TournamentCard({
   highlight?: boolean;
 }) {
   const href =
-    t.status === "setup" && isAdmin
+    t.status !== "completed" && isAdmin
       ? `/admin/tournament/${t.id}`
       : `/leaderboard/${t.id}`;
 
@@ -206,7 +206,7 @@ function TournamentCard({
           : "border-border bg-surface"
       }`}
     >
-      <Link href={href} className="flex flex-1 items-center justify-between hover:opacity-80">
+      <Link href={href} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:opacity-80">
         <div>
           <h3 className="font-semibold">{t.name}</h3>
           <p className="text-sm text-muted">
@@ -216,7 +216,7 @@ function TournamentCard({
           </p>
         </div>
         <span
-          className={`rounded-full px-3 py-1 text-xs font-medium ${statusColor[t.status]}`}
+          className={`hidden whitespace-nowrap rounded-full px-3 py-1 text-xs sm:inline font-medium ${statusColor[t.status]}`}
         >
           {statusLabel[t.status]}
         </span>
