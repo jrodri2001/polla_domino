@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { getTournamentLeaderboardData } from "@/lib/actions";
+import GameRow from "@/components/GameRow";
 import type { Tournament, Player, Game, Bye, Round, UserRole, Hand } from "@/lib/types";
 
 interface Standing {
@@ -26,6 +27,8 @@ export default function LeaderboardPage() {
   const [handsMap, setHandsMap] = useState<Map<string, Hand[]>>(new Map());
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
+  const [canScore, setCanScore] = useState(false);
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     async function fetchAll() {
@@ -39,8 +42,10 @@ export default function LeaderboardPage() {
       setHandsMap(new Map(Object.entries(data.handsMap)));
       setUserRole(data.userRole as UserRole);
       setMyPlayerId(data.myPlayerId);
+      setCanScore(data.canScore);
     }
 
+    refreshRef.current = fetchAll;
     fetchAll();
 
     let es: EventSource | null = null;
@@ -128,6 +133,18 @@ export default function LeaderboardPage() {
     return players.get(pid)?.name ?? "?";
   }
 
+  // Admins score from the admin page, so this one stays read-only for them.
+  const isScorer = canScore && userRole !== "admin";
+
+  function renderGame(g: Game) {
+    const props = { game: g, hands: handsMap.get(g.id) ?? [], playerName };
+    return isScorer ? (
+      <GameRow key={g.id} {...props} onSave={() => refreshRef.current?.()} />
+    ) : (
+      <LeaderboardGameRow key={g.id} {...props} />
+    );
+  }
+
   if (!tournament) return <p className="text-muted">Cargando...</p>;
 
   const statusLabel: Record<string, string> = {
@@ -169,6 +186,12 @@ export default function LeaderboardPage() {
             <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
           </span>
           Actualización en tiempo real
+        </p>
+      )}
+
+      {isScorer && (
+        <p className="rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
+          Puedes anotar los resultados de este torneo. Toca un juego más abajo para abrirlo.
         </p>
       )}
 
@@ -259,14 +282,7 @@ export default function LeaderboardPage() {
                 )}
               </div>
               <div className="divide-y divide-border">
-                {rGames.map((g) => (
-                  <LeaderboardGameRow
-                    key={g.id}
-                    game={g}
-                    hands={handsMap.get(g.id) ?? []}
-                    playerName={playerName}
-                  />
-                ))}
+                {rGames.map(renderGame)}
               </div>
             </div>
           ))}
@@ -288,14 +304,7 @@ export default function LeaderboardPage() {
                 )}
               </div>
               <div className="divide-y divide-border">
-                {rGames.map((g) => (
-                  <LeaderboardGameRow
-                    key={g.id}
-                    game={g}
-                    hands={handsMap.get(g.id) ?? []}
-                    playerName={playerName}
-                  />
-                ))}
+                {rGames.map(renderGame)}
               </div>
             </div>
           ))}

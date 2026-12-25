@@ -9,7 +9,9 @@ matchups, tracks scores, and computes live leaderboards.
 - **Tournament setup** — choose active players and the number of tables.
 - **Fair matchmaking** — distribute games and byes evenly, while minimizing
   repeated partnerships and opponents.
-- **Live scorekeeping** — admins enter scores and hand-by-hand results.
+- **Live scorekeeping** — admins enter scores and hand-by-hand results. On the
+  tournament's admin page ("Anotadores"), an admin can let chosen players enter
+  scores too, only in that tournament and until it is finished.
 - **Live updates** — tournament and leaderboard pages receive updates over
   Server-Sent Events (SSE).
 
@@ -122,6 +124,7 @@ SQLite tables are defined in `src/lib/schema.ts` and created by `src/lib/db.ts`
 players            -- registered players and account roles
 tournaments        -- tournament sessions
 tournament_players -- players assigned to each tournament
+tournament_scorers -- players allowed to enter scores in a tournament
 rounds             -- numbered rounds per tournament
 games              -- games per table and round (teams + scores)
 byes               -- players resting per round
