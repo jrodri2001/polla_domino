@@ -20,6 +20,22 @@ const link = "min-h-11 px-3 text-sm text-muted hover:text-foreground disabled:op
 // Keeps the focus where it was, so that Enter saves instead of pressing the last button again.
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
+/**
+ * iPhone Safari drops clicks when taps come close together, as they do on a
+ * number pad, so touch and mouse act as soon as the finger lifts. A click with
+ * no pointer behind it (detail 0) comes from the keyboard or a screen reader.
+ */
+function onTap(action: () => void) {
+  return {
+    onPointerUp: (e: React.PointerEvent) => {
+      if (e.button === 0) action();
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail === 0) action();
+    },
+  };
+}
+
 /** Full-screen scoring for one table, with its own number pad so no keyboard opens. */
 export default function ScoreScreen({
   game,
@@ -138,8 +154,8 @@ export default function ScoreScreen({
         disabled={!showPad}
         aria-pressed={showPad ? selected : undefined}
         onMouseDown={keepFocus}
-        onClick={() => setTeam(t)}
-        className={`min-w-0 flex-1 rounded-2xl border-2 bg-surface px-2 py-2.5 text-center ${selected ? "border-primary" : "border-border"}`}
+        {...onTap(() => setTeam(t))}
+        className={`min-w-0 flex-1 touch-manipulation select-none rounded-2xl border-2 bg-surface px-2 py-2.5 text-center ${selected ? "border-primary" : "border-border"}`}
       >
         <span className="block break-words text-sm font-medium leading-tight">
           {teams[t].map((pid) => (
@@ -258,7 +274,7 @@ export default function ScoreScreen({
                     key={k}
                     type="button"
                     onMouseDown={keepFocus}
-                    onClick={() => type(k)}
+                    {...onTap(() => type(k))}
                     aria-label={k === "del" ? "Borrar" : k}
                     className="h-13 [@media(max-height:620px)]:h-11 touch-manipulation select-none rounded-xl bg-surface-hover text-2xl font-semibold active:bg-border active:opacity-70"
                   >
@@ -271,7 +287,7 @@ export default function ScoreScreen({
               type="button"
               onClick={save}
               disabled={!canSave}
-              className="mt-3 min-h-13 rounded-xl bg-primary text-base font-bold text-background hover:bg-primary-hover disabled:opacity-40"
+              className="mt-3 min-h-13 touch-manipulation select-none rounded-xl bg-primary text-base font-bold text-background hover:bg-primary-hover disabled:opacity-40"
             >
               {saving ? "Guardando..." : isFinal ? "Guardar resultado final" : mode.kind === "edit" ? "Guardar corrección" : "Guardar mano"}
             </button>
@@ -314,7 +330,7 @@ export default function ScoreScreen({
 
         {/* ── Hands so far ────────────────────────────────────────── */}
         {hands.length > 0 && mode.kind !== "salidor" && (
-          <div className="mt-3 rounded-xl border border-border bg-surface">
+          <div className="mt-3 overflow-hidden rounded-xl border border-border bg-surface">
             <p className="border-b border-border px-4 py-2 text-xs text-muted">Manos anotadas. Toca una para corregirla.</p>
             {[...hands].reverse().map((h) => (
               <button
