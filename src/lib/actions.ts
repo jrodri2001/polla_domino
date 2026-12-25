@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { generateSchedule } from "@/lib/algorithm";
 import { requireAdmin, getSession, type UserRole } from "@/lib/auth";
 import { notifyTournamentChange } from "@/lib/events";
+import { canScoreTournament, getScorableGame, listScorers, pruneScorers, setScorer } from "@/lib/scorers";
 import type { Tournament, Player, Round, Game, Bye, Hand } from "@/lib/types";
 
 // ── Tournaments ─────────────────────────────────────────────────────────────
@@ -146,21 +147,20 @@ export async function generateTournamentSchedule(tournamentId: string) {
   }
 }
 
+// These actions are open to players, so their arguments can't be trusted.
+function validPoints(points: number) {
+  return Number.isInteger(points) && points >= 0;
+}
+
 export async function updateGameScore(
   gameId: string,
   team1Score: number,
   team2Score: number
 ) {
-  await requireAdmin();
-
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(gameId) as { round_id: string } | undefined;
-  if (!game) return { error: "Juego no encontrado" };
-
-  const round = db
-    .prepare("SELECT tournament_id FROM rounds WHERE id = ?")
-    .get(game.round_id) as { tournament_id: string } | undefined;
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
+  if (access.game.status === "completed") return { error: "Este juego ya está completado" };
+  if (!validPoints(team1Score) || !validPoints(team2Score)) return { error: "Marcador inválido" };
 
   const runUpdate = db.transaction(() => {
     db.prepare("DELETE FROM hands WHERE game_id = ?").run(gameId);
@@ -173,7 +173,7 @@ export async function updateGameScore(
 
   try {
     runUpdate();
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error al actualizar marcador";
@@ -182,16 +182,8 @@ export async function updateGameScore(
 }
 
 export async function resetGameScore(gameId: string) {
-  await requireAdmin();
-
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(gameId) as { round_id: string } | undefined;
-  if (!game) return { error: "Juego no encontrado" };
-
-  const round = db
-    .prepare("SELECT tournament_id FROM rounds WHERE id = ?")
-    .get(game.round_id) as { tournament_id: string } | undefined;
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
 
   const runReset = db.transaction(() => {
     db.prepare("DELETE FROM hands WHERE game_id = ?").run(gameId);
@@ -204,7 +196,7 @@ export async function resetGameScore(gameId: string) {
 
   try {
     runReset();
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error al reiniciar marcador";
@@ -314,6 +306,7 @@ export async function updateTournament(
     playerIds.forEach((pid, i) => {
       insertTP.run(tournamentId, pid, i + 1);
     });
+    pruneScorers(db, tournamentId);
 
     if (rounds.length > 0) {
       for (const r of rounds) {
@@ -334,6 +327,15 @@ export async function updateTournament(
     const message = err instanceof Error ? err.message : "Error al actualizar torneo";
     return { error: message };
   }
+}
+
+export async function setTournamentScorer(tournamentId: string, playerId: string, allowed: boolean) {
+  await requireAdmin();
+
+  const error = setScorer(db, tournamentId, playerId, allowed);
+  if (error) return { error };
+  notifyTournamentChange(tournamentId);
+  return { success: true };
 }
 
 // ── Players ──────────────────────────────────────────────────────────────
@@ -453,18 +455,11 @@ export async function addHandScore(
   team1Points: number,
   team2Points: number
 ) {
-  await requireAdmin();
-  if (team1Points < 0 || team2Points < 0) return { error: "Los puntos no pueden ser negativos" };
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
+  if (access.game.status === "completed") return { error: "Este juego ya está completado" };
+  if (!validPoints(team1Points) || !validPoints(team2Points)) return { error: "Los puntos deben ser números enteros, no negativos" };
   if (team1Points > 0 && team2Points > 0) return { error: "Solo un equipo puede anotar por mano" };
-
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(gameId) as { round_id: string } | undefined;
-  if (!game) return { error: "Juego no encontrado" };
-
-  const round = db
-    .prepare("SELECT tournament_id FROM rounds WHERE id = ?")
-    .get(game.round_id) as { tournament_id: string } | undefined;
 
   let isComplete = false;
 
@@ -503,7 +498,7 @@ export async function addHandScore(
 
   try {
     runAdd();
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true, completed: isComplete };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error anotando mano";
@@ -516,23 +511,15 @@ export async function updateHandScore(
   team1Points: number,
   team2Points: number
 ) {
-  await requireAdmin();
-  if (team1Points < 0 || team2Points < 0) return { error: "Los puntos no pueden ser negativos" };
-  if (team1Points > 0 && team2Points > 0) return { error: "Solo un equipo puede anotar por mano" };
-
   const hand = db.prepare("SELECT game_id FROM hands WHERE id = ?").get(handId) as
     | { game_id: string }
     | undefined;
   if (!hand) return { error: "Mano no encontrada" };
 
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(hand.game_id) as { round_id: string } | undefined;
-  const round = game
-    ? (db.prepare("SELECT tournament_id FROM rounds WHERE id = ?").get(game.round_id) as {
-        tournament_id: string;
-      } | undefined)
-    : undefined;
+  const access = getScorableGame(db, await getSession(), hand.game_id);
+  if (access.error !== undefined) return { error: access.error };
+  if (!validPoints(team1Points) || !validPoints(team2Points)) return { error: "Los puntos deben ser números enteros, no negativos" };
+  if (team1Points > 0 && team2Points > 0) return { error: "Solo un equipo puede anotar por mano" };
 
   const runUpdate = db.transaction(() => {
     db.prepare("UPDATE hands SET team1_points = ?, team2_points = ? WHERE id = ?").run(
@@ -563,7 +550,7 @@ export async function updateHandScore(
 
   try {
     runUpdate();
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error actualizando mano";
@@ -572,16 +559,8 @@ export async function updateHandScore(
 }
 
 export async function removeLastHand(gameId: string) {
-  await requireAdmin();
-
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(gameId) as { round_id: string } | undefined;
-  if (!game) return { error: "Juego no encontrado" };
-
-  const round = db
-    .prepare("SELECT tournament_id FROM rounds WHERE id = ?")
-    .get(game.round_id) as { tournament_id: string } | undefined;
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
 
   const runRemove = db.transaction(() => {
     const lastHand = db
@@ -613,7 +592,7 @@ export async function removeLastHand(gameId: string) {
 
   try {
     runRemove();
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error deshaciendo mano";
@@ -622,20 +601,16 @@ export async function removeLastHand(gameId: string) {
 }
 
 export async function setSalidor(gameId: string, playerId: string | null) {
-  await requireAdmin();
-
-  const game = db
-    .prepare("SELECT round_id FROM games WHERE id = ?")
-    .get(gameId) as { round_id: string } | undefined;
-  const round = game
-    ? (db.prepare("SELECT tournament_id FROM rounds WHERE id = ?").get(game.round_id) as {
-        tournament_id: string;
-      } | undefined)
-    : undefined;
+  const access = getScorableGame(db, await getSession(), gameId);
+  if (access.error !== undefined) return { error: access.error };
+  const { team1_player1, team1_player2, team2_player1, team2_player2 } = access.game;
+  if (playerId !== null && ![team1_player1, team1_player2, team2_player1, team2_player2].includes(playerId)) {
+    return { error: "El salidor debe ser un jugador de esta mesa" };
+  }
 
   try {
     db.prepare("UPDATE games SET salidor_player_id = ? WHERE id = ?").run(playerId, gameId);
-    if (round?.tournament_id) notifyTournamentChange(round.tournament_id);
+    notifyTournamentChange(access.tournamentId);
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error estableciendo salidor";
@@ -798,6 +773,7 @@ export async function getTournamentAdminData(tournamentId: string) {
     players: playersMap,
     rounds: fullRounds,
     handsMap,
+    scorerIds: listScorers(db, tournamentId),
   };
 }
 
@@ -874,6 +850,7 @@ export async function getTournamentLeaderboardData(tournamentId: string) {
     players: playersMap,
     handsMap,
     userRole: session?.role ?? null,
+    canScore: canScoreTournament(db, session, tournamentId),
     myPlayerId: session?.playerId ?? null,
   };
 }

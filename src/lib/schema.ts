@@ -32,6 +32,13 @@ export function applySchema(db: Database.Database): void {
       PRIMARY KEY (tournament_id, player_id)
     );
 
+    -- Players an admin allowed to enter scores in one tournament
+    CREATE TABLE IF NOT EXISTS tournament_scorers (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      PRIMARY KEY (tournament_id, player_id)
+    );
+
     CREATE TABLE IF NOT EXISTS rounds (
       id TEXT PRIMARY KEY,
       tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
