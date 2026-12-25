@@ -1,9 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { resetPassword, type AuthActionState } from "@/lib/actions/auth";
 
 export default function ResetPasswordPage() {
+  return (
+    <Suspense>
+      <ResetPasswordForm />
+    </Suspense>
+  );
+}
+
+function ResetPasswordForm() {
+  const token = useSearchParams().get("token");
   const [state, formAction, pending] = useActionState<AuthActionState, FormData>(
     resetPassword,
     null,
@@ -20,6 +30,7 @@ export default function ResetPasswordPage() {
         </div>
 
         <form action={formAction} className="space-y-4">
+          {token && <input type="hidden" name="token" value={token} />}
           <div>
             <label htmlFor="password" className="mb-1 block text-sm text-muted">
               Nueva contraseña

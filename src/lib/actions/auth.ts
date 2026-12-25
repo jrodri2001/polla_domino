@@ -6,7 +6,13 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { signSession, SESSION_COOKIE_NAME } from "@/lib/jwt";
-import { requireEnv } from "@/lib/env";
+import { getSession, requireAdmin } from "@/lib/auth";
+import {
+  createResetToken,
+  isRetiredPassword,
+  newPasswordError,
+  redeemResetToken,
+} from "@/lib/passwords";
 
 export type AuthActionState = {
   error?: string;
@@ -32,51 +38,31 @@ export async function signUp(
     return { error: "Las contraseñas no coinciden" };
   }
 
-  if (password.length < 8) {
-    return { error: "La contraseña debe tener al menos 8 caracteres" };
-  }
-  if (!/[a-zA-Z]/.test(password)) {
-    return { error: "La contraseña debe contener al menos una letra" };
-  }
-  if (!/[0-9]/.test(password)) {
-    return { error: "La contraseña debe contener al menos un número" };
-  }
-  if (!/[^a-zA-Z0-9]/.test(password)) {
-    return { error: "La contraseña debe contener al menos un carácter especial" };
-  }
+  const passwordError = newPasswordError(password);
+  if (passwordError) return { error: passwordError };
 
-  // Check if player already exists
+  // An existing player proves who they are with their password, Google, or a
+  // link from an admin. Knowing the email is not enough to claim the account.
   const existing = db
-    .prepare("SELECT id, email, password_hash FROM players WHERE LOWER(email) = LOWER(?)")
-    .get(email) as { id: string; email: string; password_hash: string | null } | undefined;
-
-  const passwordHash = bcrypt.hashSync(password, 10);
-  let playerId: string;
-  let playerRole: "admin" | "player" = "player";
-
+    .prepare("SELECT id FROM players WHERE LOWER(email) = LOWER(?)")
+    .get(email);
   if (existing) {
-    if (existing.password_hash) {
-      return { error: "Ya existe una cuenta con ese email" };
-    }
-    // Existing player registered by admin, update their password
-    db.prepare(`
-      UPDATE players
-      SET name = ?, password_hash = ?, active = 1
-      WHERE id = ?
-    `).run(name, passwordHash, existing.id);
-    playerId = existing.id;
-  } else {
-    playerId = crypto.randomUUID();
-    db.prepare(`
-      INSERT INTO players (id, name, email, active, role, password_hash, created_at)
-      VALUES (?, ?, ?, 1, 'player', ?, datetime('now'))
-    `).run(playerId, name, email, passwordHash);
+    return {
+      error:
+        "Ya existe una cuenta con ese email. Inicia sesión o pide a un administrador un enlace para crear tu contraseña.",
+    };
   }
+
+  const playerId = crypto.randomUUID();
+  db.prepare(`
+    INSERT INTO players (id, name, email, active, role, password_hash, created_at)
+    VALUES (?, ?, ?, 1, 'player', ?, datetime('now'))
+  `).run(playerId, name, email, bcrypt.hashSync(password, 10));
 
   const token = await signSession({
     userId: playerId,
     email,
-    role: playerRole,
+    role: "player",
     playerId,
   });
 
@@ -103,6 +89,13 @@ export async function signIn(
     return { error: "Email y contraseña son obligatorios" };
   }
 
+  if (isRetiredPassword(password)) {
+    return {
+      error:
+        "Esa contraseña ya no es válida. Pide a un administrador un enlace para crear la tuya.",
+    };
+  }
+
   const player = db
     .prepare("SELECT id, name, email, role, active, password_hash FROM players WHERE LOWER(email) = LOWER(?)")
     .get(email) as
@@ -120,18 +113,9 @@ export async function signIn(
     return { error: "Email o contraseña incorrectos" };
   }
 
-  let valid = false;
-  if (player.password_hash) {
-    valid = bcrypt.compareSync(password, player.password_hash);
-  } else {
-    // Players pre-registered by an admin have no password yet: accept the
-    // shared default password from the environment so they can sign in once.
-    const defaultPassword = Buffer.from(requireEnv("DEFAULT_PLAYER_PASSWORD"));
-    const given = Buffer.from(password);
-    valid =
-      given.length === defaultPassword.length &&
-      crypto.timingSafeEqual(given, defaultPassword);
-  }
+  // Players without a password (created through Google) cannot use this form.
+  const valid =
+    !!player.password_hash && bcrypt.compareSync(password, player.password_hash);
 
   if (!valid) {
     return { error: "Email o contraseña incorrectos" };
@@ -179,33 +163,17 @@ export async function signInWithGoogle() {
   redirect(url.toString());
 }
 
-export async function forgotPassword(
-  _prev: AuthActionState,
-  formData: FormData
-): Promise<AuthActionState> {
-  const email = (formData.get("email") as string)?.trim().toLowerCase();
-
-  if (!email) {
-    return { error: "Email es obligatorio" };
-  }
-
-  const player = db
-    .prepare("SELECT id FROM players WHERE LOWER(email) = LOWER(?)")
-    .get(email);
-
-  if (player) {
-    const token = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60).toISOString(); // 1 hour
-    db.prepare(`
-      INSERT INTO password_resets (id, email, token, expires_at)
-      VALUES (?, ?, ?, ?)
-    `).run(crypto.randomUUID(), email, token, expiresAt);
-  }
-
-  return {
-    success: true,
-    message: "Si existe una cuenta con ese email, se ha generado el enlace para restablecer tu contraseña. (Contacta al administrador si requieres asistencia).",
-  };
+/** Admin only: a one-time link the admin sends to the player themselves. */
+export async function createPasswordLink(
+  playerId: string
+): Promise<{ path?: string; error?: string }> {
+  await requireAdmin();
+  const player = db.prepare("SELECT email FROM players WHERE id = ?").get(playerId) as
+    | { email: string }
+    | undefined;
+  const token = player && createResetToken(db, player.email);
+  if (!token) return { error: "Usuario no encontrado o inactivo" };
+  return { path: `/reset-password?token=${token}` };
 }
 
 export async function resetPassword(
@@ -213,36 +181,26 @@ export async function resetPassword(
   formData: FormData
 ): Promise<AuthActionState> {
   const password = formData.get("password") as string;
+  const token = formData.get("token") as string | null;
 
-  if (!password) {
-    return { error: "La contraseña es obligatoria" };
-  }
-  if (password.length < 8) {
-    return { error: "La contraseña debe tener al menos 8 caracteres" };
-  }
-  if (!/[a-zA-Z]/.test(password)) {
-    return { error: "La contraseña debe contener al menos una letra" };
-  }
-  if (!/[0-9]/.test(password)) {
-    return { error: "La contraseña debe contener al menos un número" };
-  }
-  if (!/[^a-zA-Z0-9]/.test(password)) {
-    return { error: "La contraseña debe contener al menos un carácter especial" };
+  const passwordError = newPasswordError(password);
+  if (passwordError) return { error: passwordError };
+
+  if (token) {
+    if (!redeemResetToken(db, token, bcrypt.hashSync(password, 10))) {
+      return { error: "El enlace ya se usó o venció. Pide otro a un administrador." };
+    }
+    redirect("/login?password=updated");
   }
 
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!sessionToken) {
-    return { error: "Sesión no válida" };
+  const session = await getSession();
+  if (!session) {
+    return { error: "Inicia sesión o pide a un administrador un enlace para crear tu contraseña." };
   }
-
-  const hash = bcrypt.hashSync(password, 10);
-  // Update password for logged in user
-  const { verifySession } = await import("@/lib/jwt");
-  const payload = await verifySession(sessionToken);
-  if (!payload) return { error: "Sesión no válida" };
-
-  db.prepare("UPDATE players SET password_hash = ? WHERE id = ?").run(hash, payload.playerId);
+  db.prepare("UPDATE players SET password_hash = ? WHERE id = ?").run(
+    bcrypt.hashSync(password, 10),
+    session.playerId
+  );
 
   redirect("/");
 }

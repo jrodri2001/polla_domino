@@ -38,10 +38,7 @@ main() {
   [ -n "$dir" ] || fail "no checkout of the '$branch' branch on this machine"
   cd "$dir"
 
-  local name
-  for name in AUTH_SECRET DEFAULT_PLAYER_PASSWORD; do
-    grep -Eq "^$name=.+" "$env_file" || fail "$name is not set in $dir/$env_file"
-  done
+  grep -Eq "^AUTH_SECRET=.+" "$env_file" || fail "AUTH_SECRET is not set in $dir/$env_file"
 
   local before; before="$(git rev-parse HEAD)"
   if [ "$target" = live ]; then

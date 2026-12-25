@@ -44,7 +44,7 @@ player data never ships with the source.
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `AUTH_SECRET` | yes | Signs session JWTs. Use a long random value. |
-| `DEFAULT_PLAYER_PASSWORD` | yes | One-time password for players an admin registered before they set their own. |
+| `DEFAULT_PLAYER_PASSWORD` | only to seed | Password given to the demo players. The running app does not use it. |
 | `DB_PATH` | no | SQLite file (default `data/polla.db`). Point dev/test environments at their own file. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables Google sign-in. |
 
@@ -58,8 +58,7 @@ for local development).
 
 `npm run seed` (`scripts/seed.ts`) creates the schema and inserts 12 made-up
 players with `@example.com` emails. `ana.admin@example.com` has the `admin`
-role; all seeded players sign in with `DEFAULT_PLAYER_PASSWORD`, then can set
-their own password. The script refuses to run against a database that already
+role; all seeded players sign in with `DEFAULT_PLAYER_PASSWORD`. The script refuses to run against a database that already
 has players; set `DB_PATH` to seed a different file.
 
 New accounts created through sign-up have the player role. To enable
@@ -92,7 +91,14 @@ Seed it once with `DB_PATH=data/dev.db npm run seed`. For quick local work, use
 
 Both commands back up the database to `data/backups/` first, and put the
 previous build back if the new one fails to build or respond. The live site
-needs `AUTH_SECRET` and `DEFAULT_PLAYER_PASSWORD` in its `.env.local`.
+needs `AUTH_SECRET` in its `.env.local`.
+
+### Passwords
+
+The app sends no email. An admin opens `/players`, presses "Enlace de
+contraseña" and sends that player the link: it works once and expires in 24
+hours. If no admin can sign in, run `npm run reset-link -- admin@example.com`
+in the checkout. The old shared default password is refused everywhere.
 
 ## Running in Production
 

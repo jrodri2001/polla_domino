@@ -6,14 +6,22 @@
  *
  * Requires Node.js 22.18+ (runs TypeScript directly). Refuses to touch a
  * database that already has players, so it never mixes with real data.
- * All emails use the reserved example.com domain. Seeded players have no
- * password; they sign in once with DEFAULT_PLAYER_PASSWORD (see .env.example).
+ * All emails use the reserved example.com domain. Every seeded player gets
+ * DEFAULT_PLAYER_PASSWORD (see .env.example) as their password.
  */
+import bcrypt from "bcryptjs";
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { applySchema } from "../src/lib/schema.ts";
+
+const password = process.env.DEFAULT_PLAYER_PASSWORD;
+if (!password) {
+  console.error("Missing DEFAULT_PLAYER_PASSWORD. Set it in the environment before seeding.");
+  process.exit(1);
+}
+const passwordHash = bcrypt.hashSync(password, 10);
 
 const dbPath = path.resolve(
   process.env.DB_PATH || path.join(process.cwd(), "data", "polla.db")
@@ -59,10 +67,10 @@ if (n > 0) {
 }
 
 const insert = db.prepare(
-  "INSERT INTO players (id, name, email, active, role) VALUES (?, ?, ?, 1, ?)"
+  "INSERT INTO players (id, name, email, active, role, password_hash) VALUES (?, ?, ?, 1, ?, ?)"
 );
 db.transaction(() => {
-  for (const p of PLAYERS) insert.run(crypto.randomUUID(), p.name, emailFor(p.name), p.role);
+  for (const p of PLAYERS) insert.run(crypto.randomUUID(), p.name, emailFor(p.name), p.role, passwordHash);
 })();
 
 console.log(`Seeded ${PLAYERS.length} demo players into ${dbPath}`);

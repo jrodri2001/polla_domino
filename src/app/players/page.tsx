@@ -7,6 +7,7 @@ import {
   deletePlayer,
   getRegisteredUsers,
 } from "@/lib/actions";
+import { createPasswordLink } from "@/lib/actions/auth";
 import type { UserRole } from "@/lib/auth";
 
 interface RegisteredUser {
@@ -35,6 +36,9 @@ export default function UsersPage() {
   const [userToDelete, setUserToDelete] = useState<RegisteredUser | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [passwordLink, setPasswordLink] = useState<{ name: string; url: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
   const fetchUsers = useCallback(async () => {
     try {
       const res = await getRegisteredUsers();
@@ -48,6 +52,33 @@ export default function UsersPage() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  async function handlePasswordLink(user: RegisteredUser) {
+    if (loadingId) return;
+    setLoadingId(user.id);
+    try {
+      const res = await createPasswordLink(user.id);
+      if (res.path) {
+        setCopied(false);
+        setPasswordLink({ name: user.name, url: window.location.origin + res.path });
+      } else {
+        alert(res.error);
+      }
+    } catch {
+      alert("No se pudo crear el enlace.");
+    }
+    setLoadingId(null);
+  }
+
+  async function copyPasswordLink() {
+    if (!passwordLink) return;
+    try {
+      await navigator.clipboard.writeText(passwordLink.url);
+      setCopied(true);
+    } catch {
+      alert("No se pudo copiar. Selecciona el enlace y cópialo.");
+    }
+  }
 
   async function handleDeactivate(playerId: string) {
     if (loadingId) return;
@@ -153,6 +184,14 @@ export default function UsersPage() {
                   </td>
                   {isAdmin && (
                     <td className="px-3 py-3 sm:px-4">
+                      <button
+                        onClick={() => handlePasswordLink(u)}
+                        disabled={loadingId === u.id}
+                        className="mb-2 whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40"
+                        title="Crear un enlace para que el usuario elija su contraseña"
+                      >
+                        Enlace de contraseña
+                      </button>
                       {u.role !== "admin" && (
                         <div className="flex items-center gap-2">
                           <button
@@ -224,6 +263,40 @@ export default function UsersPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {passwordLink && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-surface p-6 shadow-2xl">
+            <h3 className="text-lg font-bold">Enlace para {passwordLink.name}</h3>
+            <p className="text-sm text-muted">
+              Envíaselo solo a esa persona. Funciona una vez y vence en 24 horas.
+            </p>
+            <input
+              readOnly
+              aria-label="Enlace de contraseña"
+              value={passwordLink.url}
+              onFocus={(e) => e.target.select()}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+            />
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPasswordLink(null)}
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={copyPasswordLink}
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-background hover:bg-primary-hover"
+              >
+                {copied ? "Copiado" : "Copiar enlace"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
