@@ -77,7 +77,22 @@ DEFAULT_PLAYER_PASSWORD=<dev-only password>
 DB_PATH=data/dev.db
 ```
 
-Then `DB_PATH=data/dev.db npm run seed` and `npm run dev -- -p 3001`.
+Seed it once with `DB_PATH=data/dev.db npm run seed`. For quick local work, use
+`npm run dev -- -p 3002`.
+
+### From dev to live
+
+1. Make changes in the `dev` checkout and commit them to `dev`.
+2. `npm run deploy:dev` builds that checkout and restarts the dev site
+   (pm2 app `polla-dev`, port 3001). Test there.
+3. Push `dev` and merge it into `main` with a pull request. Use a merge commit,
+   not a squash, so the two branches keep the same history.
+4. `npm run deploy:live` pulls `main`, builds it and restarts the live site
+   (pm2 app `polla-domino`, port 3005). Merging alone does not deploy.
+
+Both commands back up the database to `data/backups/` first, and put the
+previous build back if the new one fails to build or respond. The live site
+needs `AUTH_SECRET` and `DEFAULT_PLAYER_PASSWORD` in its `.env.local`.
 
 ## Running in Production
 
